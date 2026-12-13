@@ -6,8 +6,10 @@ import pytest
 from app.adapters.base import compute_query_overlap
 from app.adapters.himalayas import HimalayasAdapter
 from app.adapters.jobicy import JobicyAdapter
+from app.adapters.registry import get_active_live_keys, list_available_sources
 from app.adapters.remotive import RemotiveAdapter
 from app.adapters.sample_dataset import SampleDatasetAdapter
+from app.config import get_settings
 
 
 @pytest.mark.asyncio
@@ -171,3 +173,20 @@ async def test_jobicy_and_himalayas_adapters_parse_payloads(monkeypatch):
     assert h_out.status.status == "success"
     assert len(h_out.postings) == 1
     assert h_out.postings[0].job_title == "LLM Backend Engineer"
+
+
+def test_unconfigured_adzuna_excluded_from_active_sources_until_keys_set(monkeypatch):
+    monkeypatch.delenv("ADZUNA_APP_ID", raising=False)
+    monkeypatch.delenv("ADZUNA_APP_KEY", raising=False)
+    get_settings.cache_clear()
+    try:
+        assert "adzuna" not in get_active_live_keys()
+        assert all(s["key"] != "adzuna" for s in list_available_sources())
+
+        monkeypatch.setenv("ADZUNA_APP_ID", "demo-id")
+        monkeypatch.setenv("ADZUNA_APP_KEY", "demo-key")
+        get_settings.cache_clear()
+        assert "adzuna" in get_active_live_keys()
+        assert any(s["key"] == "adzuna" for s in list_available_sources())
+    finally:
+        get_settings.cache_clear()

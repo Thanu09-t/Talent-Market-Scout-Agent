@@ -14,6 +14,10 @@ class AdzunaAdapter(BaseSourceAdapter):
     data_origin = "live_api"
     is_sample_data = False
 
+    def is_configured(self) -> bool:
+        settings = get_settings()
+        return bool(settings.adzuna_app_id and settings.adzuna_app_key)
+
     def _infer_country(self, location: Optional[str], default_country: str) -> str:
         loc_l = (location or "").lower()
         if any(k in loc_l for k in ("india", "bengaluru", "bangalore", "hyderabad", "mumbai", "pune", "delhi")):

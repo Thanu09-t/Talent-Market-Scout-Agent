@@ -130,7 +130,7 @@ export function ExecutionStepper({
                     <td className="px-4 py-2.5 text-right font-mono text-xs">{src.fetched_count}</td>
                     <td className="px-4 py-2.5 text-right font-mono text-xs font-semibold">{src.matched_count}</td>
                     <td className="px-4 py-2.5 text-right font-mono text-xs text-slate-500">{src.duration_ms} ms</td>
-                    <td className="px-4 py-2.5 text-xs text-slate-500 max-w-xs truncate" title={src.error_message || ""}>
+                    <td className="px-4 py-2.5 text-xs text-slate-500 max-w-sm whitespace-normal break-words">
                       {src.error_message || "—"}
                     </td>
                   </tr>

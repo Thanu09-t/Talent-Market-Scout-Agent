@@ -7,7 +7,7 @@
 
 ### 0:00 – 0:25 | System Overview & Enterprise Dashboard
 1. Open the **Dashboard** (`http://localhost:5173`).
-2. Highlight the left sidebar **System Status** panel verifying live SQLite persistence, configured LLM provider (or deterministic fallback mode), and 7 registered source adapters.
+2. Highlight the left sidebar **System Status** panel verifying live SQLite persistence, configured LLM provider (or deterministic fallback mode), and 6 active source adapters (5 live public APIs + Sample Dataset; 7 when optional Adzuna keys are set).
 3. Show **Recent Research Sessions** persisted across server restarts.
 4. Click **New Market Research**.
 
@@ -20,7 +20,7 @@
 
 ### 0:55 – 1:35 | Live Multi-Agent Execution & Source Telemetry
 1. Observe the 8-step **LangGraph Orchestration Steps** progress in real time: *Planning Search -> Discovering Postings -> Extracting Information -> Analysing Market -> Generating Report -> Validating Results*.
-2. Scroll to **Source Collection Telemetry** to demonstrate live API attempts (`Remotive`, `Arbeitnow`, `Hacker News Jobs`, `Jobicy`, `Himalayas`, `Adzuna`) alongside transparent `Sample Dataset` fallback badges, exact fetched/matched counts, and deduplication telemetry.
+2. Scroll to **Source Collection Telemetry** to demonstrate live API attempts (`Remotive`, `Arbeitnow`, `Hacker News Jobs`, `Jobicy`, `Himalayas`, plus `Adzuna` when configured) alongside transparent `Sample Dataset` fallback badges, exact fetched/matched counts, and deduplication telemetry.
 
 ### 1:35 – 2:15 | Research Results Dashboard & Job Postings Explorer
 1. Switch to **Market Analytics**:

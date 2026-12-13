@@ -31,7 +31,11 @@ def get_adapter(name: str) -> BaseSourceAdapter:
 
 
 def get_live_adapters() -> list[BaseSourceAdapter]:
-    return list(_LIVE_ADAPTERS.values())
+    return [adapter for adapter in _LIVE_ADAPTERS.values() if adapter.is_configured()]
+
+
+def get_active_live_keys() -> list[str]:
+    return [key for key, adapter in _LIVE_ADAPTERS.items() if adapter.is_configured()]
 
 
 def get_sample_adapter() -> SampleDatasetAdapter:
@@ -42,6 +46,7 @@ def list_available_sources() -> list[dict[str, str | bool]]:
     sources: list[dict[str, str | bool]] = [
         {"key": k, "name": v.name, "data_origin": v.data_origin, "is_sample_data": v.is_sample_data}
         for k, v in _LIVE_ADAPTERS.items()
+        if v.is_configured()
     ]
     sources.append(
         {

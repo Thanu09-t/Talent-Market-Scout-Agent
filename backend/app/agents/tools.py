@@ -5,7 +5,7 @@ from typing import Optional
 
 from langchain_core.tools import tool
 
-from app.adapters.registry import get_adapter
+from app.adapters.registry import get_active_live_keys, get_adapter
 
 
 async def execute_adapter_tool(
@@ -173,14 +173,22 @@ async def search_sample_benchmark_dataset(
     return json.dumps(res)
 
 
-LIVE_DISCOVERY_TOOLS = [
-    search_remotive_jobs,
-    search_arbeitnow_jobs,
-    search_hackernews_jobs,
-    search_jobicy_jobs,
-    search_himalayas_jobs,
-    search_adzuna_jobs,
-]
+LIVE_TOOL_BY_ADAPTER_KEY = {
+    "remotive": search_remotive_jobs,
+    "arbeitnow": search_arbeitnow_jobs,
+    "hackernews": search_hackernews_jobs,
+    "jobicy": search_jobicy_jobs,
+    "himalayas": search_himalayas_jobs,
+    "adzuna": search_adzuna_jobs,
+}
+
+LIVE_DISCOVERY_TOOLS = list(LIVE_TOOL_BY_ADAPTER_KEY.values())
+
+
+def get_active_live_tools():
+    active_keys = set(get_active_live_keys())
+    return [t for key, t in LIVE_TOOL_BY_ADAPTER_KEY.items() if key in active_keys]
+
 
 TOOL_BY_NAME = {
     t.name: t

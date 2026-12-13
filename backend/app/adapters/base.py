@@ -113,6 +113,10 @@ class BaseSourceAdapter(ABC):
     data_origin: str = "live_api"
     is_sample_data: bool = False
 
+    def is_configured(self) -> bool:
+        """Return True when required API credentials (if any) are configured."""
+        return True
+
     @abstractmethod
     async def search(
         self,

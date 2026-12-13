@@ -9,8 +9,9 @@ from typing import Any, Literal, Optional
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
+from app.adapters.registry import get_active_live_keys
 from app.agents.state import ScoutGraphState
-from app.agents.tools import LIVE_DISCOVERY_TOOLS, TOOL_BY_NAME, execute_adapter_tool
+from app.agents.tools import TOOL_BY_NAME, execute_adapter_tool, get_active_live_tools
 from app.config import get_settings
 from app.logging_config import get_logger
 from app.llm.prompts import (
@@ -537,18 +538,14 @@ async def plan_search_node(state: ScoutGraphState) -> dict[str, Any]:
     related_titles, queries = _build_related_titles_and_queries(norm)
     include_remote = norm.include_remote if norm.include_remote is not None else True
 
+    active_live = get_active_live_keys()
     if req.source_mode == "sample_only":
         selected_sources = ["sample_dataset"]
     elif req.source_mode == "live_only":
-        selected_sources = ["remotive", "arbeitnow", "hackernews", "jobicy", "himalayas", "adzuna"]
+        selected_sources = active_live
     else:
         selected_sources = [
-            "remotive",
-            "arbeitnow",
-            "hackernews",
-            "jobicy",
-            "himalayas",
-            "adzuna",
+            *active_live,
             "sample_dataset (fallback)",
         ]
 
@@ -634,13 +631,13 @@ async def discover_postings_node(state: ScoutGraphState) -> dict[str, Any]:
 
     if req.source_mode != "sample_only":
         # Demonstrate real LangChain tool selection when LLM is active, with deterministic fallback
-        live_keys = ["remotive", "arbeitnow", "hackernews", "jobicy", "himalayas", "adzuna"]
+        live_keys = get_active_live_keys()
         chat_model, _ = create_chat_model()
         invoked_keys: set[str] = set()
 
         if chat_model is not None:
             try:
-                tool_llm = chat_model.bind_tools(LIVE_DISCOVERY_TOOLS)
+                tool_llm = chat_model.bind_tools(get_active_live_tools())
                 ai_msg = await tool_llm.ainvoke(
                     [
                         SystemMessage(
