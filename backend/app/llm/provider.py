@@ -162,14 +162,31 @@ async def invoke_structured_with_fallback(
             except Exception as repair_exc:
                 last_error = f"Structured output repair failed: {repair_exc}"
         except Exception as exc:
-            last_error = f"LLM invocation failed ({type(exc).__name__}): {exc}"
+            err_name = type(exc).__name__
+            err_str = str(exc)
+            last_error = f"LLM invocation failed ({err_name}): {err_str}"
+            lower_err = err_str.lower()
+            if "429" in err_str or "resource_exhausted" in lower_err or "quota" in lower_err:
+                short_reason = "rate limit / quota reached"
+                break
+        else:
+            short_reason = "fallback"
 
         if attempt < settings.llm_max_retries:
             await asyncio.sleep(0.8 * (attempt + 1))
 
+    if "last_error" in locals() and last_error:
+        short_reason = (
+            "rate limit / quota reached"
+            if ("429" in last_error or "resource_exhausted" in last_error.lower() or "quota" in last_error.lower())
+            else last_error.split(":", 1)[0][:48]
+        )
+    else:
+        short_reason = "fallback"
+
     logger.warning("Structured LLM call failed after retries: %s", last_error)
     return None, LLMInvocationResult(
         success=False,
-        mode=f"deterministic_fallback ({last_error})",
+        mode=f"deterministic_fallback ({short_reason})",
         error=last_error,
     )

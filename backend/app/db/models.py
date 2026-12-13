@@ -17,10 +17,10 @@ class ResearchSession(Base):
     __tablename__ = "research_sessions"
 
     id: Mapped[str] = mapped_column(String(128), primary_key=True)
-    role: Mapped[str] = mapped_column(String(150), index=True)
-    location: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
-    experience_level: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
-    employment_type: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    role: Mapped[str] = mapped_column(Text)
+    location: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    experience_level: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    employment_type: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     postings_limit: Mapped[int] = mapped_column(Integer, default=50)
     source_mode: Mapped[str] = mapped_column(String(32), default="auto")
 
@@ -40,7 +40,7 @@ class ResearchSession(Base):
     deduplication_summary_json: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
     graph_state_json: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
 
-    llm_mode: Mapped[str] = mapped_column(String(64), default="pending")
+    llm_mode: Mapped[str] = mapped_column(Text, default="pending")
     warnings_json: Mapped[list[str]] = mapped_column(JSON, default=list)
     errors_json: Mapped[list[str]] = mapped_column(JSON, default=list)
 
@@ -100,12 +100,12 @@ class JobPostingRecord(Base):
     application_url: Mapped[str] = mapped_column(Text, default="")
     url_valid: Mapped[bool] = mapped_column(Boolean, default=False)
 
-    source_platform: Mapped[str] = mapped_column(String(120), index=True)
+    source_platform: Mapped[str] = mapped_column(Text)
     data_origin: Mapped[str] = mapped_column(String(32), default="live_api")
     is_sample_data: Mapped[bool] = mapped_column(Boolean, default=False)
-    posting_date: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
-    retrieval_date: Mapped[str] = mapped_column(String(64))
-    collection_status: Mapped[str] = mapped_column(String(64), default="collected")
+    posting_date: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    retrieval_date: Mapped[str] = mapped_column(Text)
+    collection_status: Mapped[str] = mapped_column(Text, default="collected")
     confidence_score: Mapped[float] = mapped_column(Float, default=0.5)
     completeness_status: Mapped[str] = mapped_column(String(32), default="partial")
     extraction_method: Mapped[str] = mapped_column(String(32), default="hybrid")
@@ -171,11 +171,11 @@ class ExecutionEventRecord(Base):
         String(64), ForeignKey("research_sessions.id", ondelete="CASCADE"), index=True
     )
     step_key: Mapped[str] = mapped_column(String(64))
-    step_label: Mapped[str] = mapped_column(String(120))
+    step_label: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(32))
     message: Mapped[str] = mapped_column(Text, default="")
     details_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
-    started_at: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
-    completed_at: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    started_at: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    completed_at: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     session: Mapped["ResearchSession"] = relationship(back_populates="execution_events")
