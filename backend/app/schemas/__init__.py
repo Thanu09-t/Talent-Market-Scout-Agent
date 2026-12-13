@@ -1,0 +1,71 @@
+"""Pydantic schemas for Talent Market Scout Agent."""
+
+from app.schemas.analysis import (
+    CurrencySalaryStats,
+    DistributionItem,
+    MarketStatistics,
+    SalaryInsightsData,
+    SkillCountItem,
+    SkillPairItem,
+    SourceDistributionItem,
+)
+from app.schemas.posting import (
+    DeduplicationSummary,
+    RawJobPosting,
+    SourceCollectionStatus,
+    StructuredJobPosting,
+)
+from app.schemas.report import (
+    DataCollectionSection,
+    EvidenceBackedObservation,
+    LimitationsSection,
+    MarketIntelligenceReport,
+    RecommendationItem,
+    ReportSection,
+    SearchCriteriaSection,
+    SourceReferenceItem,
+)
+from app.schemas.research import (
+    ClarificationAnswer,
+    ClarificationQuestion,
+    ClarificationSubmitRequest,
+    ExecutionStepEvent,
+    NormalizedRequirements,
+    ResearchCreateRequest,
+    ResearchDetailResponse,
+    ResearchStatusResponse,
+    ResearchSummaryResponse,
+    SearchStrategyPlan,
+)
+
+__all__ = [
+    "ClarificationAnswer",
+    "ClarificationQuestion",
+    "ClarificationSubmitRequest",
+    "CurrencySalaryStats",
+    "DataCollectionSection",
+    "DeduplicationSummary",
+    "DistributionItem",
+    "EvidenceBackedObservation",
+    "ExecutionStepEvent",
+    "LimitationsSection",
+    "MarketIntelligenceReport",
+    "MarketStatistics",
+    "NormalizedRequirements",
+    "RawJobPosting",
+    "RecommendationItem",
+    "ReportSection",
+    "ResearchCreateRequest",
+    "ResearchDetailResponse",
+    "ResearchStatusResponse",
+    "ResearchSummaryResponse",
+    "SalaryInsightsData",
+    "SearchCriteriaSection",
+    "SearchStrategyPlan",
+    "SkillCountItem",
+    "SkillPairItem",
+    "SourceCollectionStatus",
+    "SourceDistributionItem",
+    "SourceReferenceItem",
+    "StructuredJobPosting",
+]
