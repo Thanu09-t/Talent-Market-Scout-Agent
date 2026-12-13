@@ -53,6 +53,7 @@ def compute_query_overlap(
     role_nouns = {"engineer", "developer", "scientist", "architect", "programmer", "analyst", "intern"}
     non_tech_title_markers = (
         "account executive",
+        "account manager",
         "sales representative",
         "business development",
         "content reviewer",
@@ -64,6 +65,15 @@ def compute_query_overlap(
         "talent acquisition",
         "customer support",
         "customer service",
+        "customer success",
+        "qa engineer",
+        "quality assurance",
+        "test engineer",
+        "sdet",
+        "scrum master",
+        "product manager",
+        "project manager",
+        "data entry",
     )
     query_blob = " ".join(queries).lower()
     if any(m in title_l for m in non_tech_title_markers) and not any(m in query_blob for m in non_tech_title_markers):
@@ -71,29 +81,36 @@ def compute_query_overlap(
 
     stop = role_nouns | {"specialist", "remote", "jobs", "and", "the", "for", "with", "senior", "junior"}
 
-    tokens: set[str] = set()
+    role_tokens: set[str] = set()
     for q in queries:
         for tok in re.split(r"[\s,/]+", q.lower()):
             if len(tok) >= 2 and tok not in stop:
-                tokens.add(tok)
+                role_tokens.add(tok)
+
+    skill_tokens: set[str] = set()
     for sk in skills:
         if len(sk.strip()) >= 2:
-            tokens.add(sk.strip().lower())
+            skill_tokens.add(sk.strip().lower())
 
-    if not tokens:
+    if not role_tokens and not skill_tokens:
         return 1
 
+    search_role_tokens = role_tokens or skill_tokens
     title_hits = sum(
-        1 for tok in tokens if re.search(rf"(?<![a-z0-9]){re.escape(tok)}(?![a-z0-9])", title_tags)
+        1 for tok in search_role_tokens if re.search(rf"(?<![a-z0-9]){re.escape(tok)}(?![a-z0-9])", title_tags)
     )
     if title_hits >= 1:
         desc_hits = sum(
-            1 for tok in tokens if re.search(rf"(?<![a-z0-9]){re.escape(tok)}(?![a-z0-9])", haystack)
+            1 for tok in search_role_tokens if re.search(rf"(?<![a-z0-9]){re.escape(tok)}(?![a-z0-9])", haystack)
         )
-        return title_hits + desc_hits
+        skill_hits = sum(
+            1 for tok in skill_tokens if re.search(rf"(?<![a-z0-9]){re.escape(tok)}(?![a-z0-9])", haystack)
+        )
+        return title_hits + desc_hits + skill_hits
 
-    # If the title does NOT match any specialty token, only allow it if the title is a genuine
-    # technical/engineering role AND the description matches at least 2 distinct specialty tokens.
+    # If the title does NOT match any query specialty token, only allow it if the title is a genuine
+    # technical/engineering role AND the content matches at least 2 distinct query specialty tokens
+    # (preventing generic skills like Python or SQL from dragging unrelated roles into specialized searches).
     has_tech_title = any(
         re.search(rf"(?<![a-z0-9]){noun}s?(?![a-z0-9])", title_l) for noun in role_nouns
     )
@@ -101,7 +118,7 @@ def compute_query_overlap(
         return 0
 
     desc_hits = sum(
-        1 for tok in tokens if re.search(rf"(?<![a-z0-9]){re.escape(tok)}(?![a-z0-9])", haystack)
+        1 for tok in search_role_tokens if re.search(rf"(?<![a-z0-9]){re.escape(tok)}(?![a-z0-9])", haystack)
     )
     return desc_hits if desc_hits >= 2 else 0
 

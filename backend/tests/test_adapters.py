@@ -190,3 +190,39 @@ def test_unconfigured_adzuna_excluded_from_active_sources_until_keys_set(monkeyp
         assert any(s["key"] == "adzuna" for s in list_available_sources())
     finally:
         get_settings.cache_clear()
+
+
+def test_compute_query_overlap_prevents_generic_skill_pollution():
+    genai_queries = ["Generative AI Engineer", "LLM Engineer", "RAG AI"]
+    genai_skills = ["Python", "LangGraph", "RAG"]
+
+    assert (
+        compute_query_overlap(
+            "Software Engineer - Python - Container Images",
+            "Build Ubuntu container images using Python, Docker, and Kubernetes.",
+            ["Engineering"],
+            genai_queries,
+            genai_skills,
+        )
+        == 0
+    )
+    assert (
+        compute_query_overlap(
+            "Senior QA Engineer",
+            "Write Playwright tests; we use Anthropic Claude and AI agents internally.",
+            ["QA"],
+            genai_queries,
+            genai_skills,
+        )
+        == 0
+    )
+    assert (
+        compute_query_overlap(
+            "Senior Python Backend Engineer",
+            "Build scalable microservices with Python, FastAPI, and PostgreSQL.",
+            ["Backend"],
+            ["Python Developer", "Python Backend Engineer"],
+            ["Python", "FastAPI"],
+        )
+        >= 1
+    )

@@ -35,7 +35,7 @@ Talent Market Scout Agent follows a clean, decoupled **Client–Server + Multi-A
                    v
 +-------------------------------------------------------------------------+
 |                    Pluggable Source Adapters                            |
-|  Live Public APIs: Remotive, Arbeitnow, HN, Jobicy, Himalayas, Adzuna    |
+|  Live Public APIs: Remotive, Arbeitnow, HN, Jobicy, Himalayas (+Adzuna) |
 |  Fallback / Benchmark: SampleDatasetAdapter (Explicitly Labelled)       |
 +-------------------------------------------------------------------------+
 ```
@@ -49,13 +49,15 @@ Talent Market Scout Agent follows a clean, decoupled **Client–Server + Multi-A
 | **Database** | `backend/app/db/` | SQLAlchemy 2.x models with foreign-key relationships, cascade deletes, SQLite WAL mode, and repository helpers. |
 | **Source Adapters** | `backend/app/adapters/` | Pluggable `BaseSourceAdapter` implementations with HTTP retry/backoff for 429 rate limits and network errors, plus `SampleDatasetAdapter`. |
 | **Data Processing** | `backend/app/processing/` | BeautifulSoup HTML sanitization, URL validation, URL + fuzzy deduplication, deterministic skill/salary/experience parsing, and Pandas/NumPy market analytics. |
-| **LLM Provider** | `backend/app/llm/` | Configurable `ChatGoogleGenerativeAI` / `ChatOpenAI` / Ollama factory, retry logic, JSON repair for malformed structured outputs, and transparent deterministic fallback. |
+| **LLM Provider** | `backend/app/llm/` | Configurable `ChatGoogleGenerativeAI` (`gemini-3.5-flash`, `thinking_budget=0` fast path) / `ChatOpenAI` / Ollama factory, retry logic, JSON repair for malformed structured outputs, and transparent deterministic fallback. |
 | **Agent Engine** | `backend/app/agents/` | Shared `ScoutGraphState`, LangChain `@tool` definitions, 8 logical agent nodes, and LangGraph `StateGraph` conditional routing. |
 | **Exports** | `backend/app/services/export_service.py` | UTF-8 BOM CSV postings exporter and ReportLab multi-page enterprise PDF report builder. |
+| **Deployment** | `vercel.json` | Vercel Services multi-service config composing the React static frontend (`/`) and Python FastAPI serverless backend (`/api/*`, `maxDuration: 300`). |
 
 ## 3. Data Integrity & Provenance Design
 
 - **Zero Fabricated Metrics:** All volume counts, distributions, skill frequencies, co-occurrences, and salary statistics (min, median, mean, P25, P75) are computed deterministically by Pandas and NumPy (`backend/app/processing/analytics.py`) before report synthesis.
+- **Anti-Contamination Filtering:** Query overlap matching isolates role query tokens from generic language/tool skills, filters non-engineering roles (e.g., QA/sales/content reviewer unless requested), and restricts tag promotion exclusively to canonical `SKILL_CATALOG` entries.
 - **Currency Separation:** Salaries are grouped strictly by original currency (`INR`, `USD`, `EUR`, `GBP`) and never converted with guessed exchange rates or averaged across currencies.
-- **Live vs. Sample Transparency:** Every posting carries `data_origin` (`live_api` vs. `sample_dataset`) and `is_sample_data` flags across the database, API responses, UI badges, charts, CSV export, and report limitations section.
-- **Persistence Across Restarts:** Pending clarification questions and full serialized `graph_state_json` snapshots live in SQLite so interrupted sessions can be resumed seamlessly even after a server restart.
+- **Live vs. Sample Transparency:** Every posting carries `data_origin` (`live_api` vs. `sample_dataset`) and `is_sample_data` flags across the database, API responses, UI badges, charts, CSV export, and report limitations section. **`AdzunaAdapter` activates automatically only when `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` are set**, keeping **6 active default sources** cleanly reported.
+- **Local vs. Serverless Execution:** Locally, FastAPI executes LangGraph workflows asynchronously with SQLite WAL persistence across restarts. Under Vercel (`VERCEL` env), execution runs synchronously inline within the request handler and defaults to `/tmp/talent_scout.db` unless `DATABASE_URL` / `POSTGRES_URL` points to an external database.

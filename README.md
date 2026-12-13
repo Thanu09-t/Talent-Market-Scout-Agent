@@ -12,9 +12,9 @@ An end-to-end, multi-agent AI system that discovers, collects, validates, analys
 
 - **8-Agent LangGraph Orchestration:** Request Understanding, Interactive Clarification, Search Planning, Tool-Calling Job Discovery, Hybrid Structured Extraction, Deterministic Pandas/NumPy Analysis, Report Generation, and Quality Validation with automated repair routing.
 - **Non-Redundant Clarification Agent:** Detects missing or ambiguous search parameters (employment type, remote inclusion, experience flexibility, related titles) and pauses via persisted SQLite state until confirmed—without repeating already-supplied inputs.
-- **Pluggable Source Adapters + Transparent Provenance:** Integrates live public APIs (`Remotive`, `Arbeitnow`, `Hacker News Jobs`, `Jobicy`, `Himalayas`, and optional `Adzuna`) alongside a clearly labelled Curated Sample Dataset (`backend/app/data/sample_job_postings.json`). Live API records and sample benchmark records are always distinguished across the UI, database, CSV, and PDF exports.
-- **Zero-Fabrication Deterministic Analytics:** All volume metrics, skill counts, co-occurring skill pairs, experience breakdowns, and currency-segmented salary statistics (`min`, `median`, `mean`, `P25`, `P75`) are computed deterministically with Pandas and NumPy.
-- **Enterprise SaaS Frontend & Exports:** React, TypeScript, Tailwind CSS, Recharts, and Lucide Icons with live workflow tracking, interactive Recharts visualizations, searchable/filterable Job Postings Explorer, 12-section Market Intelligence Report, CSV download, and multi-page ReportLab PDF export.
+- **Pluggable Source Adapters + Transparent Provenance:** Integrates **6 active default sources**—5 live public REST APIs (`Remotive`, `Arbeitnow`, `Hacker News Jobs`, `Jobicy`, `Himalayas`) alongside the labelled `Sample Dataset` (`backend/app/data/sample_job_postings.json`), expanding to **7 active sources** when optional `Adzuna` credentials (`ADZUNA_APP_ID` / `ADZUNA_APP_KEY`) are provided. Live API records and sample benchmark records are strictly separated across the UI, database, CSV, and PDF exports.
+- **Accuracy & Anti-Contamination Safeguards:** Enforces role-focused query-overlap filtering (preventing generic skills like Python or non-engineering titles from polluting specialized searches), strict taxonomy-verified tag extraction, relevance-ranked pre-limit selection, and transparent Pandas/NumPy statistics (`min`, `median`, `mean`, `P25`, `P75`) grouped separately by original currency.
+- **Enterprise SaaS Frontend & Exports:** React, TypeScript, Tailwind CSS, Recharts, Lucide Icons, and custom Talent Market Scout vector branding with live workflow tracking, interactive visualizations, searchable Job Postings Explorer, 12-section Market Intelligence Report, CSV download, and multi-page ReportLab PDF export.
 
 ---
 
@@ -23,8 +23,10 @@ An end-to-end, multi-agent AI system that discovers, collects, validates, analys
 ```text
 talent-market/
 ├── .env.example
+├── vercel.json                      # Vercel Services config (frontend + FastAPI backend)
 ├── README.md
 ├── docs/
+│   ├── logo-banner.svg              # Custom Talent Market Scout SVG banner
 │   ├── ARCHITECTURE.md
 │   ├── AGENT_WORKFLOW.md
 │   ├── TECHNICAL_WRITEUP.md
@@ -32,26 +34,28 @@ talent-market/
 │   └── SAMPLE_REPORT.md
 ├── backend/
 │   ├── pyproject.toml
-│   ├── requirements.txt
+│   ├── requirements.txt             # Production dependencies
+│   ├── requirements-dev.txt         # Dev & pytest dependencies
 │   ├── app/
 │   │   ├── main.py                  # FastAPI entrypoint
-│   │   ├── config.py                # Pydantic settings
+│   │   ├── config.py                # Pydantic settings (Gemini 3.5 Flash & Vercel /tmp DB fallback)
 │   │   ├── logging_config.py        # Structured JSON logging
 │   │   ├── api/routes.py            # REST endpoints
 │   │   ├── db/                      # SQLAlchemy ORM & SQLite repository
 │   │   ├── schemas/                 # Pydantic v2 models
 │   │   ├── adapters/                # Remotive, Arbeitnow, HN, Jobicy, Himalayas, Adzuna, Sample
 │   │   ├── data/sample_job_postings.json
-│   │   ├── processing/              # Cleaner, deduplicator, extractor, Pandas analytics
-│   │   ├── llm/                     # Configurable Gemini/OpenAI/Ollama + fallback
+│   │   ├── processing/              # Cleaner, deduplicator, taxonomy-validated extractor, Pandas analytics
+│   │   ├── llm/                     # Configurable Gemini/OpenAI/Ollama + thinking_budget=0 + repair fallback
 │   │   ├── agents/                  # LangGraph StateGraph, tools, 8 nodes
-│   │   └── services/                # Background execution & CSV/PDF exports
+│   │   └── services/                # Background/sync execution & CSV/PDF exports
 │   └── tests/                       # Pytest unit & integration suite
 └── frontend/
     ├── package.json
+    ├── public/logo.svg              # Custom app icon & favicon
     └── src/
         ├── api/client.ts
-        ├── components/              # Layout, Stepper, Clarification, Charts, Table, Report
+        ├── components/              # BrandLogo, Layout, Stepper, Clarification, Charts, Table, Report
         └── pages/                   # Dashboard, Create Research, Detail, History
 ```
 
@@ -70,7 +74,7 @@ Copy `.env.example` to `.env` in the repository root and optionally add your `GE
 Copy-Item .env.example .env
 ```
 
-> **Note:** If `GEMINI_API_KEY` is not set, the backend transparently runs in `deterministic_fallback` mode and discloses this in the UI and Section 12 of generated reports. Adding `GEMINI_API_KEY` enables full `ChatGoogleGenerativeAI` structured outputs and tool-calling enrichment.
+> **Note:** Default LLM configuration targets `gemini-3.5-flash` with `thinking_budget=0` for fast low-latency structured outputs. If `GEMINI_API_KEY` is omitted, the backend transparently runs in `deterministic_fallback` mode and discloses this in the UI and Section 12 of generated reports.
 
 ### 2. Backend Setup (FastAPI + LangGraph)
 
@@ -95,6 +99,13 @@ npm run dev
 ```
 
 Open the application at `http://127.0.0.1:5173`.
+
+### 4. Cloud Deployment (Vercel Services)
+
+`vercel.json` configures **Vercel Services** to build the `frontend` Vite bundle and deploy `backend/app/main.py` as a Python FastAPI serverless service (`maxDuration: 300`):
+- **Execution Mode:** When `VERCEL` is set, `/api/research` and `/api/research/{id}/clarify` execute the LangGraph workflow inline before returning so serverless invocations never terminate background tasks early.
+- **Database Persistence:** Serverless builds fall back to ephemeral `/tmp/talent_scout.db` SQLite unless a persistent `DATABASE_URL` / `POSTGRES_URL` (e.g., Neon Postgres) is configured in Vercel environment variables.
+- **Required Environment Secret:** Configure `GEMINI_API_KEY` (and `LLM_MODEL=gemini-3.5-flash`) in Vercel Project Environment Variables.
 
 ---
 

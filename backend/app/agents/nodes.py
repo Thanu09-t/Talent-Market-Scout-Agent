@@ -637,6 +637,7 @@ async def discover_postings_node(state: ScoutGraphState) -> dict[str, Any]:
 
         if chat_model is not None:
             try:
+                await asyncio.sleep(0.5)
                 tool_llm = chat_model.bind_tools(get_active_live_tools())
                 ai_msg = await tool_llm.ainvoke(
                     [
@@ -740,8 +741,17 @@ async def discover_postings_node(state: ScoutGraphState) -> dict[str, Any]:
             )
             all_raw.extend(sample_postings)
 
-    # Final deduplication across combined postings and trim to requested target limit
+    # Final deduplication across combined postings, rank by query relevance, and trim to requested target limit
     unique_raw, dedup_summary = deduplicate_postings(all_raw)
+    if len(unique_raw) > 1:
+        unique_raw = sorted(
+            unique_raw,
+            key=lambda p: (
+                0 if not p.is_sample_data else 1,
+                -deterministically_structure_posting(p, norm, plan.related_titles).relevance_score,
+                -len(p.cleaned_description or p.raw_description or ""),
+            ),
+        )
     trimmed_raw = unique_raw[:target_limit]
 
     live_count = sum(1 for p in trimmed_raw if not p.is_sample_data)
@@ -756,16 +766,25 @@ async def discover_postings_node(state: ScoutGraphState) -> dict[str, Any]:
             f"Only {len(trimmed_raw)} relevant unique posting(s) found; quantitative trends carry higher uncertainty."
         )
 
+    if dedup_summary.unique_count > len(trimmed_raw):
+        discover_msg = (
+            f"Collected {dedup_summary.total_before_dedup} postings ({dedup_summary.duplicates_removed} duplicates "
+            f"removed -> {dedup_summary.unique_count} unique); selected top {len(trimmed_raw)} by relevance "
+            f"({live_count} live, {sample_count} sample)."
+        )
+    else:
+        discover_msg = (
+            f"Collected {dedup_summary.total_before_dedup} postings, removed {dedup_summary.duplicates_removed} "
+            f"duplicates -> {len(trimmed_raw)} unique ({live_count} live, {sample_count} sample)."
+        )
+
     _notify_progress(
         state,
         {
             "phase": "discovering_postings",
             "step_key": "discovering_postings",
             "step_status": "completed" if trimmed_raw else "warning",
-            "status_message": (
-                f"Collected {dedup_summary.total_before_dedup} postings, removed {dedup_summary.duplicates_removed} "
-                f"duplicates -> {len(trimmed_raw)} unique ({live_count} live, {sample_count} sample)."
-            ),
+            "status_message": discover_msg,
             "progress_percent": 58,
             "source_statuses": [s.model_dump() for s in source_statuses],
             "deduplication_summary": dedup_summary.model_dump(),
@@ -818,12 +837,12 @@ async def extract_information_node(state: ScoutGraphState) -> dict[str, Any]:
     llm_mode = state.get("llm_mode") or mode_str
     if chat_model is not None and structured_list:
         by_id = {p.id: p for p in structured_list}
-        batch_size = 8
+        batch_size = 10
         candidates = [
             p
             for p in structured_list
-            if len(p.job_description) >= 60 and (len(p.required_skills) < 4 or p.completeness_status != "complete")
-        ][:16]
+            if len(p.job_description) >= 60 and (len(p.required_skills) < 3 or p.completeness_status != "complete")
+        ][:10]
         batches = [candidates[idx : idx + batch_size] for idx in range(0, len(candidates), batch_size)]
 
         async def _enrich_batch(batch_items: list[StructuredJobPosting]):
@@ -1027,10 +1046,16 @@ def _build_deterministic_report_sections(
     remote_cnt = stats.remote_breakdown.get("remote", 0)
     onsite_cnt = stats.remote_breakdown.get("onsite_or_hybrid", 0)
 
+    dedup_unique = max(n, stats.total_collected - stats.duplicates_removed)
+    count_phrase = (
+        f"the top {n} most relevant unique postings (selected from {dedup_unique} unique records after removing "
+        f"{stats.duplicates_removed} duplicates from {stats.total_collected} collected records)"
+        if dedup_unique > n
+        else f"{n} unique job postings (from {stats.total_collected} total collected records after removing {stats.duplicates_removed} duplicates)"
+    )
     exec_sec = ReportSection(
         narrative=(
-            f"This market intelligence brief analyses {n} unique job postings (from {stats.total_collected} total "
-            f"collected records after removing {stats.duplicates_removed} duplicates) for '{norm.target_role}' "
+            f"This market intelligence brief analyses {count_phrase} for '{norm.target_role}' "
             f"in {norm.location or 'Global / Remote'}. Of the analysed records, {stats.live_postings_count} originated "
             f"from live public job APIs and {stats.sample_postings_count} from the labelled Curated Sample Dataset. "
             f"Leading technical requirements include {top_skills_str}."

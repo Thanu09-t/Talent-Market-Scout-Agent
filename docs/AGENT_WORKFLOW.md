@@ -23,16 +23,17 @@ Talent Market Scout Agent orchestrates **8 logical agents** inside a stateful La
    - Expands closely related job titles (when `include_related_titles` is enabled), constructs 3–5 API-friendly search queries, and selects eligible source adapters based on `source_mode` (`auto`, `live_only`, `sample_only`) and remote preferences.
 
 5. **Node 4 — Job Discovery and Collection Agent (`discover_postings_node`)**
-   - Uses LangChain `@tool` bindings (`search_remotive_jobs`, `search_arbeitnow_jobs`, `search_hackernews_jobs`, `search_jobicy_jobs`, `search_himalayas_jobs`, `search_adzuna_jobs`) when an LLM key is active, paired with parallel adapter execution fallback for guaranteed coverage.
-   - Preserves per-source status (`success`, `empty`, `rate_limited`, `network_error`, `skipped`, `disabled`), latency, fetched counts, and matched counts.
-   - Executes exact-URL + fuzzy company/title/location deduplication (`deduplicate_postings`).
+   - Uses LangChain `@tool` bindings (`search_remotive_jobs`, `search_arbeitnow_jobs`, `search_hackernews_jobs`, `search_jobicy_jobs`, `search_himalayas_jobs`, plus `search_adzuna_jobs` when Adzuna credentials are set — **6 active default sources**, **7 with Adzuna**) when an LLM key is active, paired with parallel adapter execution fallback for guaranteed coverage.
+   - Applies strict role-focused `compute_query_overlap` filtering (filtering non-engineering/unrequested roles and isolating generic skill tokens from role matching).
+   - Preserves per-source status (`success`, `empty`, `rate_limited`, `network_error`, `skipped`), latency, fetched counts, and matched counts.
+   - Executes exact-URL + fuzzy company/title/location deduplication (`deduplicate_postings`), ranks unique records by query relevance (prioritizing live postings over sample fallback), and trims cleanly to `postings_limit` while disclosing total collected vs. unique vs. selected counts.
    - In `auto` mode, if live public APIs are unreachable or return insufficient postings for regional queries (e.g., Bengaluru-specific listings), supplements transparently with `SampleDatasetAdapter` while recording exact live vs. sample counts.
    - Conditional edge `_route_after_discover`: if 0 unique postings were retrieved, routes to `handle_empty_results` to issue a zero-fabrication warning report.
 
 6. **Node 5 — Data Extraction Agent (`extract_information_node`)**
    - Cleans HTML descriptions via BeautifulSoup and validates HTTP/HTTPS application URLs.
-   - Runs deterministic extraction first for required vs. preferred skills, experience bands, salary ranges, completeness status, confidence score, and query relevance score.
-   - When an LLM provider is configured, runs batched structured extraction (`with_structured_output`) in batches of 8 postings to enrich semantic fields without making 50 redundant calls or overwriting verified deterministic fields.
+   - Runs deterministic extraction first for required vs. preferred skills (matching strictly against canonical `SKILL_CATALOG` entries so noisy job-board category/title tags never contaminate Top Skills), experience bands, salary ranges, completeness status, confidence score, and query relevance score.
+   - When an LLM provider is configured (`gemini-3.5-flash` with `thinking_budget=0`), runs at most 1 concise batched structured enrichment pass (`BatchPostingEnrichment` up to 10 genuinely incomplete postings) without making excessive independent LLM calls or overwriting verified deterministic fields.
 
 7. **Node 6 — Market Analysis Agent (`analyze_market_node`)**
    - Runs 100% deterministic Pandas and NumPy calculations (`compute_market_statistics`): job title distribution, source origin split, remote vs. onsite/hybrid counts, skill counts and co-occurring pairs, emerging technologies, experience breakdown, and per-currency salary statistics.

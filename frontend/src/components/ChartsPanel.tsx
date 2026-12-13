@@ -64,7 +64,9 @@ export function ChartsPanel({ statistics }: { statistics: MarketStatistics }) {
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-bold text-navy-950">{statistics.unique_postings}</span>
             <span className="text-xs text-slate-500">
-              unique of {statistics.total_collected} ({statistics.duplicates_removed} dups removed)
+              {statistics.total_collected - statistics.duplicates_removed > statistics.unique_postings
+                ? `analysed of ${statistics.total_collected - statistics.duplicates_removed} unique (${statistics.total_collected} collected, ${statistics.duplicates_removed} dups)`
+                : `unique of ${statistics.total_collected} (${statistics.duplicates_removed} dups removed)`}
             </span>
           </div>
         </div>

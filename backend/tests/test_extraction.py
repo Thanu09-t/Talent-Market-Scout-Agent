@@ -6,6 +6,7 @@ from app.processing.deterministic_extractor import (
     parse_experience,
     parse_salary,
 )
+from app.processing.skills_taxonomy import extract_skills_from_text
 from app.schemas.posting import RawJobPosting
 from app.schemas.research import NormalizedRequirements
 
@@ -82,3 +83,27 @@ def test_deterministic_structure_posting_splits_required_and_preferred_skills():
     assert "Kubernetes" in structured.preferred_skills
     assert structured.is_sample_data is True
     assert structured.relevance_score > 0.7
+
+
+def test_extract_skills_filters_non_skill_board_tags():
+    skills = extract_skills_from_text(
+        "Build RAG agents with Python and FastAPI.",
+        extra_tags=[
+            "Sonder Health",
+            "Technology",
+            "Generative AI Engineer",
+            "AI Product Manager",
+            "Software Engineering",
+            "node.js",
+            "postgres",
+            "Databricks",
+        ],
+    )
+    assert "Python" in skills
+    assert "RAG" in skills
+    assert "FastAPI" in skills
+    assert "JavaScript" in skills
+    assert "PostgreSQL" in skills
+    assert "Databricks" in skills
+    for noise in ("Sonder Health", "Technology", "Generative AI Engineer", "AI Product Manager", "Software Engineering"):
+        assert noise not in skills

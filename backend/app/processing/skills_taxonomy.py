@@ -58,6 +58,11 @@ SKILL_CATALOG: dict[str, tuple[SkillCategory, tuple[str, ...], bool]] = {
 
     # Cloud, Backend & DevOps
     "FastAPI": ("cloud_devops", (r"\bfastapi\b",), False),
+    "Django": ("cloud_devops", (r"\bdjango\b",), False),
+    "Flask": ("cloud_devops", (r"\bflask\b",), False),
+    "Spring Boot": ("cloud_devops", (r"\bspring\s+boot\b",), False),
+    "C#": ("languages", (r"(?<![A-Za-z0-9])c#(?![A-Za-z0-9])",), False),
+    ".NET": ("cloud_devops", (r"(?<![A-Za-z0-9])\.net(?:\s+core)?\b",), False),
     "Docker": ("cloud_devops", (r"\bdocker\b",), False),
     "Kubernetes": ("cloud_devops", (r"\bkubernetes\b", r"\bk8s\b"), False),
     "AWS": ("cloud_devops", (r"\baws\b", r"\bamazon\s+web\s+services\b", r"\bbedrock\b", r"\bsagemaker\b"), False),
@@ -68,6 +73,9 @@ SKILL_CATALOG: dict[str, tuple[SkillCategory, tuple[str, ...], bool]] = {
     "Terraform": ("cloud_devops", (r"\bterraform\b",), False),
     "React": ("cloud_devops", (r"\breact(?:\.js)?\b",), False),
     "Next.js": ("cloud_devops", (r"\bnext\.js\b",), False),
+    "Angular": ("cloud_devops", (r"\bangular\b",), False),
+    "Vue.js": ("cloud_devops", (r"\bvue(?:\.js)?\b",), False),
+    "Tailwind CSS": ("cloud_devops", (r"\btailwind(?:\s*css)?\b",), False),
     "Ray": ("cloud_devops", (r"\bray\s+serve\b", r"\bray\.io\b"), True),
     "Microservices": ("cloud_devops", (r"\bmicroservices\b",), False),
     "Linux": ("cloud_devops", (r"\blinux\b",), False),
@@ -87,6 +95,9 @@ SKILL_CATALOG: dict[str, tuple[SkillCategory, tuple[str, ...], bool]] = {
     "Pandas": ("data_databases", (r"\bpandas\b",), False),
     "NumPy": ("data_databases", (r"\bnumpy\b",), False),
     "Spark": ("data_databases", (r"\bapache\s+spark\b", r"\bpyspark\b"), False),
+    "Databricks": ("data_databases", (r"\bdatabricks\b",), False),
+    "Apache Airflow": ("data_databases", (r"\b(?:apache\s+)?airflow\b",), False),
+    "dbt": ("data_databases", (r"\bdbt\b",), False),
     "Elasticsearch": ("data_databases", (r"\belasticsearch\b", r"\bopensearch\b"), False),
     "Snowflake": ("data_databases", (r"\bsnowflake\b",), False),
     "BigQuery": ("data_databases", (r"\bbigquery\b",), False),
@@ -177,10 +188,18 @@ def extract_skills_from_text(text: str, extra_tags: list[str] | None = None) -> 
 
     for tag in extra_tags or []:
         norm = normalize_skill_name(tag)
-        if norm and norm.lower() not in seen and len(norm) <= 45:
-            # Keep tag if it is in catalog or matches concise tech token
-            if norm in SKILL_CATALOG or re.fullmatch(r"[A-Za-z0-9.+#/\-\s]{2,30}", norm):
+        if not norm or len(norm) > 45:
+            continue
+        if norm in SKILL_CATALOG:
+            if norm.lower() not in seen:
                 seen.add(norm.lower())
                 found.append(norm)
+            continue
+        # Check canonical patterns only (never promote generic board/job-title/company tags into skills)
+        for name, _, compiled, _ in _COMPILED_PATTERNS:
+            if any(pattern.search(norm) for pattern in compiled):
+                if name.lower() not in seen:
+                    seen.add(name.lower())
+                    found.append(name)
 
     return found

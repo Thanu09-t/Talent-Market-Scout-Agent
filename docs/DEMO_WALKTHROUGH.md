@@ -6,8 +6,8 @@
 ---
 
 ### 0:00 – 0:25 | System Overview & Enterprise Dashboard
-1. Open the **Dashboard** (`http://localhost:5173`).
-2. Highlight the left sidebar **System Status** panel verifying live SQLite persistence, configured LLM provider (or deterministic fallback mode), and 6 active source adapters (5 live public APIs + Sample Dataset; 7 when optional Adzuna keys are set).
+1. Open the **Dashboard** (`http://localhost:5173`, or the deployed Vercel URL `https://talent-market-scout-agent-zeta.vercel.app`).
+2. Highlight the left sidebar **System Status** panel verifying live SQLite persistence, configured LLM engine (`gemini-3.5-flash` with deterministic fallback transparency), and 6 active default source adapters (5 live public APIs + Sample Dataset; 7 when optional Adzuna keys are set).
 3. Show **Recent Research Sessions** persisted across server restarts.
 4. Click **New Market Research**.
 
