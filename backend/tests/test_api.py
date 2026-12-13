@@ -112,3 +112,39 @@ async def test_full_api_lifecycle_persistence_and_exports(api_client):
     assert det_resp_2.status_code == 200
     assert det_resp_2.json()["phase"] in ("completed", "completed_with_warnings")
     assert det_resp_2.json()["statistics"]["unique_postings"] > 0
+
+
+def test_vercel_serverless_sync_mode_flow(api_client, monkeypatch):
+    client, _SessionFactory = api_client
+    monkeypatch.setenv("VERCEL", "1")
+    from app.config import get_settings
+    get_settings.cache_clear()
+    try:
+        create_resp = client.post(
+            "/api/research",
+            json={
+                "role": "Generative AI Engineer",
+                "location": "Bengaluru, India",
+                "experience_level": "Fresher / 0-2 years",
+                "skills": ["Python", "LangGraph"],
+                "postings_limit": 15,
+                "source_mode": "sample_only",
+                "skip_clarification": False,
+            },
+        )
+        assert create_resp.status_code == 201
+        created = create_resp.json()
+        assert created["phase"] == "awaiting_clarification"
+        rid = created["research_id"]
+
+        clarify_resp = client.post(
+            f"/api/research/{rid}/clarify",
+            json={"answers": [], "proceed_with_defaults": True},
+        )
+        assert clarify_resp.status_code == 200
+        resumed = clarify_resp.json()
+        assert resumed["phase"] in ("completed", "completed_with_warnings")
+        assert client.get(f"/api/research/{rid}/report").status_code == 200
+    finally:
+        monkeypatch.delenv("VERCEL", raising=False)
+        get_settings.cache_clear()

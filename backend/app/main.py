@@ -1,6 +1,12 @@
 """FastAPI application entrypoint for Talent Market Scout Agent."""
 
 from contextlib import asynccontextmanager
+from pathlib import Path
+import sys
+
+_BACKEND_ROOT = str(Path(__file__).resolve().parent.parent)
+if _BACKEND_ROOT not in sys.path:
+    sys.path.insert(0, _BACKEND_ROOT)
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -42,6 +48,8 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     app.include_router(router)
+    if settings.is_vercel:
+        init_db()
     return app
 
 

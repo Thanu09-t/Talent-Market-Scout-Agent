@@ -28,7 +28,7 @@ from app.schemas.research import (
 )
 from app.services.export_service import generate_postings_csv, generate_report_pdf
 from app.services.research_service import (
-    start_research_session,
+    start_research_session_and_maybe_run_sync,
     submit_clarifications_and_resume,
 )
 
@@ -69,7 +69,13 @@ async def create_research(
     db: Session = Depends(get_db),
 ) -> ResearchStatusResponse:
     """Start a new Talent Market Scout research session."""
-    research_id = start_research_session(db, payload, run_in_background=True)
+    settings = get_settings()
+    research_id = await start_research_session_and_maybe_run_sync(
+        db,
+        payload,
+        run_sync=settings.is_vercel,
+    )
+    db.expire_all()
     session = get_session_by_id(db, research_id)
     if session is None:
         raise HTTPException(status_code=500, detail="Failed to persist research session.")
@@ -83,14 +89,21 @@ async def clarify_research(
     db: Session = Depends(get_db),
 ) -> ResearchStatusResponse:
     """Submit clarification answers and resume the LangGraph workflow."""
+    settings = get_settings()
     session = get_session_by_id(db, research_id)
     if session is None:
         raise HTTPException(status_code=404, detail=f"Research session '{research_id}' not found.")
 
-    resumed = await submit_clarifications_and_resume(db, research_id, payload, run_in_background=True)
+    resumed = await submit_clarifications_and_resume(
+        db,
+        research_id,
+        payload,
+        run_in_background=not settings.is_vercel,
+    )
     if resumed is None:
         raise HTTPException(status_code=404, detail=f"Research session '{research_id}' not found.")
 
+    db.expire_all()
     refreshed = get_session_by_id(db, research_id)
     assert refreshed is not None
     return build_status_response(refreshed)

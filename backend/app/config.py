@@ -1,14 +1,25 @@
 """Application configuration using Pydantic Settings."""
 
 from functools import lru_cache
+import os
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 PROJECT_ROOT = BASE_DIR.parent
+
+
+def _default_database_url() -> str:
+    env_db = os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")
+    if env_db:
+        if env_db.startswith("postgres://"):
+            return env_db.replace("postgres://", "postgresql://", 1)
+        return env_db
+    if os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"):
+        return "sqlite:////tmp/talent_scout.db"
+    return f"sqlite:///{(BASE_DIR / 'data' / 'talent_scout.db').as_posix()}"
 
 
 class Settings(BaseSettings):
@@ -34,7 +45,7 @@ class Settings(BaseSettings):
     ollama_model: str = "llama3.1"
 
     # Database
-    database_url: str = f"sqlite:///{(BASE_DIR / 'data' / 'talent_scout.db').as_posix()}"
+    database_url: str = _default_database_url()
 
     # Data sources
     default_source_mode: Literal["auto", "live_only", "sample_only"] = "auto"
@@ -50,6 +61,10 @@ class Settings(BaseSettings):
     backend_host: str = "127.0.0.1"
     backend_port: int = 8000
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    @property
+    def is_vercel(self) -> bool:
+        return bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
 
     @property
     def cors_origin_list(self) -> list[str]:
@@ -71,6 +86,8 @@ class Settings(BaseSettings):
 
     @property
     def sqlite_data_dir(self) -> Path:
+        if self.is_vercel:
+            return Path("/tmp")
         data_dir = BASE_DIR / "data"
         data_dir.mkdir(parents=True, exist_ok=True)
         return data_dir
@@ -79,5 +96,5 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     settings = Settings()
-    settings.sqlite_data_dir  # ensure data dir exists
+    settings.sqlite_data_dir
     return settings

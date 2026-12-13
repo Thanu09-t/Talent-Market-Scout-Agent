@@ -104,6 +104,9 @@ export function ResearchDetailPage({
     try {
       const nextStatus = await api.submitClarifications(researchId, answers, proceedWithDefaults);
       setStatus(nextStatus);
+      if (TERMINAL_PHASES.has(nextStatus.phase)) {
+        await loadFullData();
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to submit clarifications.");
     } finally {

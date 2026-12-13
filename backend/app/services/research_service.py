@@ -4,7 +4,7 @@ import asyncio
 from typing import Any, Optional
 import uuid
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.agents.nodes import apply_clarifications_to_state
 from app.agents.state import ScoutGraphState
@@ -186,6 +186,27 @@ def start_research_session(
     return research_id
 
 
+def _session_factory_from_db(db: Session):
+    return sessionmaker(bind=db.get_bind(), autoflush=False, autocommit=False, expire_on_commit=False)
+
+
+async def start_research_session_and_maybe_run_sync(
+    db: Session,
+    request_data: ResearchCreateRequest,
+    *,
+    run_sync: bool = False,
+) -> str:
+    """Create DB row and either run inline (serverless) or launch background task."""
+    research_id = start_research_session(db, request_data, run_in_background=not run_sync)
+    if run_sync:
+        await execute_research_task(
+            research_id,
+            request_data=request_data,
+            session_factory=_session_factory_from_db(db),
+        )
+    return research_id
+
+
 async def submit_clarifications_and_resume(
     db: Session,
     research_id: str,
@@ -241,11 +262,12 @@ async def submit_clarifications_and_resume(
         _ACTIVE_TASKS[research_id] = task
         return resumed_state
 
+    cb_factory = _session_factory_from_db(db)
     final_state = await run_research_workflow(
         research_id=research_id,
         request_criteria=resumed_state["request_criteria"],
         initial_state=resumed_state,
-        progress_callback=_make_progress_callback(research_id),
+        progress_callback=_make_progress_callback(research_id, session_factory=cb_factory),
     )
     _persist_final_graph_state(db, research_id, final_state)
     return final_state
