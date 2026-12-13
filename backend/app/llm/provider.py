@@ -48,6 +48,8 @@ def create_chat_model() -> tuple[Optional[BaseChatModel], str]:
             }
             if not settings.llm_model.startswith("gemini-3"):
                 kwargs["temperature"] = settings.llm_temperature
+            if "flash" in settings.llm_model and "lite" not in settings.llm_model:
+                kwargs["thinking_budget"] = 0
             model = ChatGoogleGenerativeAI(**kwargs)
             return model, f"gemini:{settings.llm_model}"
         except Exception as exc:

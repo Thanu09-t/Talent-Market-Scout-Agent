@@ -813,75 +813,84 @@ async def extract_information_node(state: ScoutGraphState) -> dict[str, Any]:
         for raw in raw_postings
     ]
 
-    # 2. Optional batched LLM enrichment when LLM is configured (max 3 batches to avoid wasted calls)
+    # 2. Optional batched LLM enrichment when LLM is configured (run concurrently, only where needed)
     chat_model, mode_str = create_chat_model()
     llm_mode = state.get("llm_mode") or mode_str
     if chat_model is not None and structured_list:
         by_id = {p.id: p for p in structured_list}
         batch_size = 8
-        candidates = [p for p in structured_list if len(p.job_description) >= 60][:24]
-        for idx in range(0, len(candidates), batch_size):
-            batch = candidates[idx : idx + batch_size]
+        candidates = [
+            p
+            for p in structured_list
+            if len(p.job_description) >= 60 and (len(p.required_skills) < 4 or p.completeness_status != "complete")
+        ][:16]
+        batches = [candidates[idx : idx + batch_size] for idx in range(0, len(candidates), batch_size)]
+
+        async def _enrich_batch(batch_items: list[StructuredJobPosting]):
             snippet_payload = [
                 {
                     "posting_id": p.id,
                     "title": p.job_title,
-                    "description": p.job_description[:1400],
+                    "description": p.job_description[:1200],
                 }
-                for p in batch
+                for p in batch_items
             ]
-            enriched, inv = await invoke_structured_with_fallback(
+            return await invoke_structured_with_fallback(
                 schema=BatchPostingEnrichment,
                 system_prompt=BATCH_EXTRACT_SYSTEM,
                 user_prompt=json.dumps(snippet_payload, indent=2),
                 chat_model=chat_model,
             )
-            llm_mode = inv.mode if inv.success else llm_mode
-            if enriched is not None:
-                for item in enriched.items:
-                    target = by_id.get(item.posting_id)
-                    if target is None:
-                        continue
-                    # Merge skills cleanly without overwriting deterministic catches
-                    req_merged = list(dict.fromkeys([*target.required_skills, *(normalize_skill_name(s) for s in item.required_skills)]))
-                    pref_merged = [
-                        s for s in dict.fromkeys([*target.preferred_skills, *(normalize_skill_name(s) for s in item.preferred_skills)])
-                        if s not in req_merged
-                    ]
-                    target.required_skills = req_merged[:18]
-                    target.preferred_skills = pref_merged[:12]
-                    if target.experience_requirement == "Not specified" and item.experience_requirement != "Not specified":
-                        exp_req, exp_min, exp_max, exp_band = parse_experience(
-                            item.experience_requirement, title=target.job_title
+
+        if batches:
+            batch_results = await asyncio.gather(*(_enrich_batch(b) for b in batches))
+            for enriched, inv in batch_results:
+                llm_mode = inv.mode if inv.success else llm_mode
+                if enriched is not None:
+                    for item in enriched.items:
+                        target = by_id.get(item.posting_id)
+                        if target is None:
+                            continue
+                        # Merge skills cleanly without overwriting deterministic catches
+                        req_merged = list(dict.fromkeys([*target.required_skills, *(normalize_skill_name(s) for s in item.required_skills)]))
+                        pref_merged = [
+                            s for s in dict.fromkeys([*target.preferred_skills, *(normalize_skill_name(s) for s in item.preferred_skills)])
+                            if s not in req_merged
+                        ]
+                        target.required_skills = req_merged[:18]
+                        target.preferred_skills = pref_merged[:12]
+                        if target.experience_requirement == "Not specified" and item.experience_requirement != "Not specified":
+                            exp_req, exp_min, exp_max, exp_band = parse_experience(
+                                item.experience_requirement, title=target.job_title
+                            )
+                            if exp_req != "Not specified":
+                                target.experience_requirement = exp_req
+                                target.experience_min_years = exp_min
+                                target.experience_max_years = exp_max
+                                target.experience_band = exp_band
+                        if target.salary_range is None and item.salary_range:
+                            sal_r, sal_min, sal_max, sal_cur, sal_per, sal_ann = parse_salary(item.salary_range)
+                            if sal_r:
+                                target.salary_range = sal_r
+                                target.salary_min = sal_min
+                                target.salary_max = sal_max
+                                target.salary_currency = sal_cur
+                                target.salary_period = sal_per
+                                target.salary_normalized_annual = sal_ann
+                        target.extraction_method = "hybrid"
+                        comp, conf = compute_completeness_and_confidence(
+                            job_title=target.job_title,
+                            company_name=target.company_name,
+                            location=target.location,
+                            employment_type=target.employment_type,
+                            experience_requirement=target.experience_requirement,
+                            required_skills=target.required_skills,
+                            salary_range=target.salary_range,
+                            description=target.job_description,
+                            url_valid=target.url_valid,
                         )
-                        if exp_req != "Not specified":
-                            target.experience_requirement = exp_req
-                            target.experience_min_years = exp_min
-                            target.experience_max_years = exp_max
-                            target.experience_band = exp_band
-                    if target.salary_range is None and item.salary_range:
-                        sal_r, sal_min, sal_max, sal_cur, sal_per, sal_ann = parse_salary(item.salary_range)
-                        if sal_r:
-                            target.salary_range = sal_r
-                            target.salary_min = sal_min
-                            target.salary_max = sal_max
-                            target.salary_currency = sal_cur
-                            target.salary_period = sal_per
-                            target.salary_normalized_annual = sal_ann
-                    target.extraction_method = "hybrid"
-                    comp, conf = compute_completeness_and_confidence(
-                        job_title=target.job_title,
-                        company_name=target.company_name,
-                        location=target.location,
-                        employment_type=target.employment_type,
-                        experience_requirement=target.experience_requirement,
-                        required_skills=target.required_skills,
-                        salary_range=target.salary_range,
-                        description=target.job_description,
-                        url_valid=target.url_valid,
-                    )
-                    target.completeness_status = comp
-                    target.confidence_score = conf
+                        target.completeness_status = comp
+                        target.confidence_score = conf
 
     # Sort by relevance descending
     structured_list.sort(key=lambda p: p.relevance_score, reverse=True)
