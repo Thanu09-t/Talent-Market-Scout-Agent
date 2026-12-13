@@ -4,19 +4,45 @@ from functools import lru_cache
 import os
 from pathlib import Path
 from typing import Literal
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 PROJECT_ROOT = BASE_DIR.parent
 
+_STRIPPED_PG_PARAMS = {"pgbouncer", "supa", "schema"}
+
+
+def normalize_database_url(raw_url: str) -> str:
+    """Normalize PostgreSQL URLs to SQLAlchemy's psycopg3 dialect and strip pooler-only flags."""
+    url = raw_url.strip()
+    if not url or url.startswith("sqlite"):
+        return url
+    if url.startswith("postgres://"):
+        url = "postgresql+psycopg://" + url[len("postgres://") :]
+    elif url.startswith("postgresql://"):
+        url = "postgresql+psycopg://" + url[len("postgresql://") :]
+
+    parts = urlsplit(url)
+    if parts.query:
+        filtered = [
+            (k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if k.lower() not in _STRIPPED_PG_PARAMS
+        ]
+        url = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(filtered), parts.fragment))
+    return url
+
 
 def _default_database_url() -> str:
-    env_db = os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL")
+    env_db = (
+        os.environ.get("DATABASE_URL")
+        or os.environ.get("POSTGRES_URL")
+        or os.environ.get("POSTGRES_PRISMA_URL")
+        or os.environ.get("POSTGRES_URL_NON_POOLING")
+    )
     if env_db:
-        if env_db.startswith("postgres://"):
-            return env_db.replace("postgres://", "postgresql://", 1)
-        return env_db
+        return normalize_database_url(env_db)
     if os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"):
         return "sqlite:////tmp/talent_scout.db"
     return f"sqlite:///{(BASE_DIR / 'data' / 'talent_scout.db').as_posix()}"
@@ -46,6 +72,11 @@ class Settings(BaseSettings):
 
     # Database
     database_url: str = _default_database_url()
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _validate_database_url(cls, value: str) -> str:
+        return normalize_database_url(str(value))
 
     # Data sources
     default_source_mode: Literal["auto", "live_only", "sample_only"] = "auto"

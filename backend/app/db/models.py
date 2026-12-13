@@ -33,7 +33,7 @@ class ResearchSession(Base):
     clarification_answers_json: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)
 
     phase: Mapped[str] = mapped_column(String(48), default="queued", index=True)
-    status_message: Mapped[str] = mapped_column(String(500), default="Queued")
+    status_message: Mapped[str] = mapped_column(Text, default="Queued")
     progress_percent: Mapped[int] = mapped_column(Integer, default=0)
 
     source_statuses_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
@@ -76,12 +76,12 @@ class JobPostingRecord(Base):
     research_id: Mapped[str] = mapped_column(
         String(64), ForeignKey("research_sessions.id", ondelete="CASCADE"), index=True
     )
-    job_title: Mapped[str] = mapped_column(String(255), index=True)
-    company_name: Mapped[str] = mapped_column(String(255), index=True)
-    location: Mapped[str] = mapped_column(String(255), default="Not specified")
+    job_title: Mapped[str] = mapped_column(Text)
+    company_name: Mapped[str] = mapped_column(Text)
+    location: Mapped[str] = mapped_column(Text, default="Not specified")
     is_remote: Mapped[bool] = mapped_column(Boolean, default=False)
-    employment_type: Mapped[str] = mapped_column(String(100), default="Not specified")
-    experience_requirement: Mapped[str] = mapped_column(String(150), default="Not specified")
+    employment_type: Mapped[str] = mapped_column(Text, default="Not specified")
+    experience_requirement: Mapped[str] = mapped_column(Text, default="Not specified")
     experience_min_years: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     experience_max_years: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     experience_band: Mapped[str] = mapped_column(String(64), default="Not specified", index=True)
@@ -89,7 +89,7 @@ class JobPostingRecord(Base):
     required_skills_json: Mapped[list[str]] = mapped_column(JSON, default=list)
     preferred_skills_json: Mapped[list[str]] = mapped_column(JSON, default=list)
 
-    salary_range: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
+    salary_range: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     salary_min: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     salary_max: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     salary_currency: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
@@ -97,7 +97,7 @@ class JobPostingRecord(Base):
     salary_normalized_annual: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
 
     job_description: Mapped[str] = mapped_column(Text, default="")
-    application_url: Mapped[str] = mapped_column(String(1000), default="")
+    application_url: Mapped[str] = mapped_column(Text, default="")
     url_valid: Mapped[bool] = mapped_column(Boolean, default=False)
 
     source_platform: Mapped[str] = mapped_column(String(120), index=True)
@@ -155,7 +155,7 @@ class MarketReportRecord(Base):
     research_id: Mapped[str] = mapped_column(
         String(64), ForeignKey("research_sessions.id", ondelete="CASCADE"), unique=True
     )
-    title: Mapped[str] = mapped_column(String(300))
+    title: Mapped[str] = mapped_column(Text)
     report_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     validation_status: Mapped[str] = mapped_column(String(32), default="passed")
     generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
@@ -173,7 +173,7 @@ class ExecutionEventRecord(Base):
     step_key: Mapped[str] = mapped_column(String(64))
     step_label: Mapped[str] = mapped_column(String(120))
     status: Mapped[str] = mapped_column(String(32))
-    message: Mapped[str] = mapped_column(String(500), default="")
+    message: Mapped[str] = mapped_column(Text, default="")
     details_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     started_at: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     completed_at: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)

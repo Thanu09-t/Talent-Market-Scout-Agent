@@ -104,7 +104,7 @@ Open the application at `http://127.0.0.1:5173`.
 
 `vercel.json` configures **Vercel Services** to build the `frontend` Vite bundle and deploy `backend/app/main.py` as a Python FastAPI serverless service (`maxDuration: 300`):
 - **Execution Mode:** When `VERCEL` is set, `/api/research` and `/api/research/{id}/clarify` execute the LangGraph workflow inline before returning so serverless invocations never terminate background tasks early.
-- **Database Persistence:** Serverless builds fall back to ephemeral `/tmp/talent_scout.db` SQLite unless a persistent `DATABASE_URL` / `POSTGRES_URL` (e.g., Neon Postgres) is configured in Vercel environment variables.
+- **Database Persistence:** Deployed Vercel environments connect to a shared managed **Supabase PostgreSQL** database (`POSTGRES_URL` / `DATABASE_URL` via `psycopg[binary]`) so sessions persist across serverless instances and reloads, falling back to ephemeral `/tmp/talent_scout.db` only if unconfigured.
 - **Required Environment Secret:** Configure `GEMINI_API_KEY` (and `LLM_MODEL=gemini-3.5-flash`) in Vercel Project Environment Variables.
 
 ---

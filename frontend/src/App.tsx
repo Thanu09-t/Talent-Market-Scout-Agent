@@ -19,11 +19,13 @@ export function App() {
 
   const refreshAll = useCallback(async () => {
     try {
-      const [h, list] = await Promise.all([api.getHealth(), api.listResearch()]);
-      setHealth(h);
-      setSessions(list);
-    } catch {
-      // keep previous state if transient
+      const [healthRes, listRes] = await Promise.allSettled([api.getHealth(), api.listResearch()]);
+      if (healthRes.status === "fulfilled") {
+        setHealth(healthRes.value);
+      }
+      if (listRes.status === "fulfilled") {
+        setSessions(listRes.value);
+      }
     } finally {
       setLoadingSessions(false);
     }
@@ -31,6 +33,11 @@ export function App() {
 
   useEffect(() => {
     refreshAll();
+    const onFocus = () => {
+      api.getHealth().then(setHealth).catch(() => {});
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
   }, [refreshAll]);
 
   const handleNavigate = (nextView: AppView) => {

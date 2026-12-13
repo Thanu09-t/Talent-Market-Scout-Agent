@@ -44,28 +44,41 @@ export function ResearchDetailPage({
   const [submittingClarify, setSubmittingClarify] = useState(false);
 
   const loadFullData = useCallback(async () => {
+    let lastErr: unknown = null;
     try {
-      const [det, postResp] = await Promise.all([
-        api.getResearchDetail(researchId),
-        api.getPostings(researchId),
-      ]);
-      setDetail(det);
-      setPostings(postResp.items);
-      setStatus({
-        research_id: det.research_id,
-        phase: det.phase,
-        status_message: det.status_message,
-        progress_percent: det.progress_percent,
-        clarification_required: det.clarification_required,
-        clarification_questions: det.clarification_questions,
-        steps: det.steps,
-        warnings: det.warnings,
-        errors: det.errors,
-        updated_at: det.updated_at,
-      });
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load research details.");
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          const [det, postResp] = await Promise.all([
+            api.getResearchDetail(researchId),
+            api.getPostings(researchId),
+          ]);
+          setDetail(det);
+          setPostings(postResp.items);
+          setStatus({
+            research_id: det.research_id,
+            phase: det.phase,
+            status_message: det.status_message,
+            progress_percent: det.progress_percent,
+            clarification_required: det.clarification_required,
+            clarification_questions: det.clarification_questions,
+            steps: det.steps,
+            warnings: det.warnings,
+            errors: det.errors,
+            updated_at: det.updated_at,
+          });
+          setError(null);
+          return;
+        } catch (err) {
+          lastErr = err;
+          const msg = err instanceof Error ? err.message.toLowerCase() : "";
+          if (attempt < 2 && msg.includes("not found")) {
+            await new Promise((resolve) => window.setTimeout(resolve, 400));
+            continue;
+          }
+          break;
+        }
+      }
+      setError(lastErr instanceof Error ? lastErr.message : "Failed to load research details.");
     } finally {
       setLoading(false);
     }

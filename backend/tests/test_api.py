@@ -148,3 +148,22 @@ def test_vercel_serverless_sync_mode_flow(api_client, monkeypatch):
     finally:
         monkeypatch.delenv("VERCEL", raising=False)
         get_settings.cache_clear()
+
+
+def test_normalize_database_url_and_postgres_engine():
+    from app.config import normalize_database_url
+    from app.db.database import _make_engine
+
+    norm = normalize_database_url(
+        "postgres://user:pass@aws-0-us-east-1.pooler.supabase.com:6543/postgres?sslmode=require&supa=base-pooler.x&pgbouncer=true"
+    )
+    assert norm.startswith("postgresql+psycopg://user:pass@")
+    assert "sslmode=require" in norm
+    assert "supa=" not in norm
+    assert "pgbouncer=" not in norm
+
+    eng = _make_engine(norm)
+    try:
+        assert eng.dialect.name == "postgresql"
+    finally:
+        eng.dispose()
