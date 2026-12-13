@@ -40,13 +40,15 @@ def create_chat_model() -> tuple[Optional[BaseChatModel], str]:
         try:
             from langchain_google_genai import ChatGoogleGenerativeAI
 
-            model = ChatGoogleGenerativeAI(
-                model=settings.llm_model,
-                google_api_key=api_key,
-                temperature=settings.llm_temperature,
-                timeout=settings.llm_timeout_seconds,
-                max_retries=1,
-            )
+            kwargs: dict[str, Any] = {
+                "model": settings.llm_model,
+                "google_api_key": api_key,
+                "timeout": settings.llm_timeout_seconds,
+                "max_retries": 1,
+            }
+            if not settings.llm_model.startswith("gemini-3"):
+                kwargs["temperature"] = settings.llm_temperature
+            model = ChatGoogleGenerativeAI(**kwargs)
             return model, f"gemini:{settings.llm_model}"
         except Exception as exc:
             logger.warning("Failed to initialize ChatGoogleGenerativeAI: %s", exc)

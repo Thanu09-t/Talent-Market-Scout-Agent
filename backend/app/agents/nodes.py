@@ -660,18 +660,25 @@ async def discover_postings_node(state: ScoutGraphState) -> dict[str, Any]:
                 for tc in tool_calls:
                     tname = tc.get("name", "")
                     if tname in TOOL_BY_NAME:
-                        tool_obj = TOOL_BY_NAME[tname]
-                        args = dict(tc.get("args") or {})
-                        args.setdefault("queries", plan.search_queries)
-                        args.setdefault("skills", plan.target_skills)
-                        args.setdefault("location", norm.location)
-                        args.setdefault("include_remote", plan.include_remote)
-                        args["limit"] = min(int(args.get("limit") or target_limit), 35)
-                        raw_json = await tool_obj.ainvoke(args)
-                        parsed = json.loads(raw_json)
-                        invoked_keys.add(parsed["source_key"])
-                        source_statuses.append(SourceCollectionStatus.model_validate(parsed["status"]))
-                        all_raw.extend(RawJobPosting.model_validate(p) for p in parsed["postings"])
+                        try:
+                            tool_obj = TOOL_BY_NAME[tname]
+                            args = dict(tc.get("args") or {})
+                            if not args.get("queries"):
+                                args["queries"] = plan.search_queries
+                            if args.get("skills") is None:
+                                args["skills"] = plan.target_skills
+                            if args.get("location") is None:
+                                args["location"] = norm.location
+                            if args.get("include_remote") is None:
+                                args["include_remote"] = plan.include_remote
+                            args["limit"] = min(int(args.get("limit") or target_limit), 35)
+                            raw_json = await tool_obj.ainvoke(args)
+                            parsed = json.loads(raw_json)
+                            invoked_keys.add(parsed["source_key"])
+                            source_statuses.append(SourceCollectionStatus.model_validate(parsed["status"]))
+                            all_raw.extend(RawJobPosting.model_validate(p) for p in parsed["postings"])
+                        except Exception as tool_exc:
+                            logger.info("Tool call %s failed (%s); falling back to direct execution.", tname, tool_exc)
             except Exception as exc:
                 logger.info("LLM tool-calling fallback triggered during discovery: %s", exc)
 

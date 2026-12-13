@@ -12,8 +12,18 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+from app.config import get_settings
 from app.db.database import Base
 import app.db.models  # noqa: F401
+
+
+@pytest.fixture(autouse=True)
+def _isolate_unit_test_llm(monkeypatch):
+    """Keep automated unit/integration tests deterministic regardless of local .env keys."""
+    monkeypatch.setenv("LLM_PROVIDER", "deterministic")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 @pytest.fixture()

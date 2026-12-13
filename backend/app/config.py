@@ -33,7 +33,7 @@ class Settings(BaseSettings):
 
     # LLM configuration
     llm_provider: Literal["gemini", "openai", "ollama", "deterministic"] = "gemini"
-    llm_model: str = "gemini-2.5-flash"
+    llm_model: str = "gemini-3.5-flash"
     llm_temperature: float = 0.1
     llm_timeout_seconds: int = 45
     llm_max_retries: int = 2
